@@ -1,0 +1,36 @@
+**/bin/
+**/obj/
+artifacts/
+dist/
+work/
+*.user
+*.suo
+__pycache__/
+Directory.Build.props.user
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+.vs/
+.vscode/
+*.log
+*.pem
+*.key
+*.pfx
+*.p12
+*.keystore
+*.jks
+.ssh/
+.aws/
+.azure/
+
+# Game binaries and analysis output must not be committed
+*.dll
+*.exe
+*.pdb
+*.zip
+*.7z
+*.dmp
+.DS_Store
+Thumbs.db
