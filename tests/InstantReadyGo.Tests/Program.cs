@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using InstantReadyGo.Core;
 
 // Dependency-free offline test runner. Exit code 1 on any failure.
@@ -9,14 +11,37 @@ void Test(string name, Action test) {
   catch (Exception ex) { failures.Add(name); Console.Error.WriteLine($"FAIL {name}: {ex.Message}"); }
 }
 void Assert(bool condition) { if (!condition) throw new Exception("Assertion failed"); }
+void AssertNotSupported(Action action, string message) {
+  try { action(); }
+  catch (NotSupportedException ex) { Assert(ex.Message == message); return; }
+  throw new Exception($"Expected rejection: {message}");
+}
 var settings = new Settings(true, true, true);
 var context = new BattleContext(true, true, false, false, true, false);
 
-Test("only verified 6.8.0 version is accepted", () => {
-  Assert(GameBuildPolicy.IsSupported("6.8.0"));
-  Assert(!GameBuildPolicy.IsSupported("6.7.0"));
-  Assert(!GameBuildPolicy.IsSupported("6.8.1"));
-  Assert(!GameBuildPolicy.IsSupported("6.8.0-beta"));
+Test("runtime fingerprint accepts exact bytes and rejects a content change or missing file", () => {
+  string root = Path.Combine(Path.GetTempPath(), $"irg-policy-{Guid.NewGuid():N}");
+  const string name = "sample.dll";
+  byte[] contents = [1, 2, 3];
+  string expected = Convert.ToHexString(SHA256.HashData(contents));
+  Directory.CreateDirectory(root);
+  try {
+    string path = Path.Combine(root, name);
+    File.WriteAllBytes(path, contents);
+    GameBuildPolicy.VerifyFile(root, name, expected);
+    File.WriteAllBytes(path, [1, 2, 4]);
+    AssertNotSupported(() => GameBuildPolicy.VerifyFile(root, name, expected),
+      "Unverified file: sample.dll. No patches enabled.");
+    File.Delete(path);
+    AssertNotSupported(() => GameBuildPolicy.VerifyFile(root, name, expected),
+      "Cannot verify sample.dll. No patches enabled.");
+  } finally { Directory.Delete(root, recursive: true); }
+});
+Test("runtime fingerprint rejects non-x64 before accessing files", () => {
+  AssertNotSupported(() => GameBuildPolicy.Validate("", Architecture.X86),
+    "Expected Muse Dash Windows x64; got X86.");
+  AssertNotSupported(() => GameBuildPolicy.Validate("", Architecture.Arm64),
+    "Expected Muse Dash Windows x64; got Arm64.");
 });
 Test("first entry uses battle owner scene during additive loading", () => {
   Assert(IntroStartPolicy.BattleScene("GameMain"));
@@ -299,7 +324,7 @@ Test("master switch disables both", () => Assert(!SkipPolicy.Intro(settings with
 Test("intro switch is independent", () => Assert(!SkipPolicy.Intro(settings with { SkipStageIntro = false }, context) && SkipPolicy.Resume(settings with { SkipStageIntro = false }, context)));
 Test("resume switch is independent", () => Assert(SkipPolicy.Intro(settings with { SkipResumeCountdown = false }, context) && !SkipPolicy.Resume(settings with { SkipResumeCountdown = false }, context)));
 foreach (var pair in new[] {
-  ("unknown version / invalid hash", context with { Compatible = false }),
+  ("unverified runtime fingerprint", context with { Compatible = false }),
   ("menu or different scene", context with { GameScene = false }),
   ("tutorial", context with { Tutorial = true }),
   ("special minigame", context with { SpecialMode = true }),

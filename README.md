@@ -15,21 +15,21 @@
 
 ## 支持的版本
 
-当前模组版本：**1.0.10**
+当前模组版本：**1.0.12**。只跳过进入歌曲时的演出，不跳过启动游戏时的独立动画。
 
 | 项目 | 要求 |
 | --- | --- |
-| 游戏 | Muse Dash 6.8.0 |
-| 系统 | Windows 64 位 |
-| 模组加载器 | MelonLoader |
+| 游戏验证基准 | Muse Dash 6.9.0 |
+| 系统 | Windows x64 |
+| 加载器验证基准 | MelonLoader 0.7.3（net6） |
 
-**其他版本暂不保证兼容。** 模组会检查游戏和加载器文件，不匹配时会自动停用，避免强行运行。即使版本号相同，文件不同也可能无法启用。
+**显示版本号不再决定是否启用。** 如果更新后五个关键运行文件的 SHA-256 与[已验证构建](docs/COMPATIBILITY.md)一致，可以继续使用。任一文件缺失或不匹配时，即使版本号相同，也会在注册补丁前停用；真实运行文件变更后仍需要重新验证。
 
 ## 安装方法
 
 1. 确认已安装上面列出的游戏与 MelonLoader 版本，并至少启动过一次游戏。
 2. 完全退出游戏。
-3. 准备好 `InstantReadyGo.dll`。普通玩家请使用作者提供的编译版；本源码仓库不包含 DLL，下载源码 ZIP 不能直接安装。
+3. 从 Releases 下载 `InstantReadyGo-v1.0.12-win-x64.zip` 并解压，取出 `InstantReadyGo.dll`。GitHub 自动生成的 `Source code` ZIP 不包含可安装的 DLL。
 4. 将 `InstantReadyGo.dll` 放进游戏目录下的 `Mods` 文件夹。
 5. 启动游戏，进入普通关卡体验。
 
@@ -76,11 +76,11 @@ DebugLogging = false
 请先确认：
 
 - DLL 放在游戏的 `Mods` 文件夹中，而不是源码目录或压缩包里。
-- 游戏和 MelonLoader 版本符合要求。
+- `MelonLoader/Latest.log` 显示 `Instant Ready Go v1.0.12` 和 `file verification passed`。
 - 配置中的总开关和对应功能已开启。
 - 当前不是教程或特殊小游戏。
 
-如果日志中出现 `Disabled safely`，表示模组因版本检查或其他兼容性检查未通过而停用。请保留日志用于反馈，不要删除检查代码强行运行。
+如果日志出现 `Disabled safely`，请查看具体原因并保留日志用于反馈。文件校验失败会指出具体文件，不要删除检查强行运行。
 
 ### 为什么有时还是会等待？
 
@@ -113,4 +113,10 @@ DebugLogging = false
 dotnet run --project tests/InstantReadyGo.Tests -c Release
 ```
 
-源码位于 `src/`，测试位于 `tests/`，可选分析工具位于 `tools/`。兼容性说明和测试记录见 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)、[docs/TESTING.md](docs/TESTING.md) 和 [docs/AUDIT.md](docs/AUDIT.md)。仓库不附带游戏文件或第三方依赖程序集。
+维护者可在构建和离线测试通过后生成发布 ZIP 及校验文件（都放在 `release/`，不提交到 Git）：
+
+```powershell
+.\package-release.ps1 -GameDir '你的游戏目录'
+```
+
+源码位于 `src/`，测试位于 `tests/`，可选分析工具位于 `tools/`。另见 [更新记录](CHANGELOG.md)、[兼容性说明](docs/COMPATIBILITY.md)、[测试范围](docs/TESTING.md)和[性能审查](docs/AUDIT.md)。仓库不附带游戏文件或第三方依赖程序集。

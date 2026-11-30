@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>InstantReadyGo</AssemblyName>
-    <Version>1.0.10</Version>
+    <Version>1.0.12</Version>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <OutputPath>../../artifacts/$(Configuration)/</OutputPath>
     <GenerateDependencyFile>false</GenerateDependencyFile>

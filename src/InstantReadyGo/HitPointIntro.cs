@@ -6,7 +6,7 @@ using UnityEngine;
 namespace InstantReadyGo;
 
 internal static class HitPointIntro {
-  // Verified in the 6.8.0 GameScene Common controller and its scene-05 override.
+  // Verified in the 6.9.0 GameScene Common controller and its scene-05 override.
   private static readonly int Standby = Animator.StringToHash("Base Layer.standby");
 
   internal static bool TryPrepare(Action<string> trace, out string reason) {

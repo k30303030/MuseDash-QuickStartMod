@@ -16,7 +16,7 @@ using MelonLoader;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[assembly: MelonInfo(typeof(InstantReadyGo.Main), "Instant Ready Go", "1.0.10", "InstantReadyGo")]
+[assembly: MelonInfo(typeof(InstantReadyGo.Main), "Instant Ready Go", "1.0.12", "InstantReadyGo")]
 [assembly: MelonGame("PeroPeroGames", "MuseDash")]
 
 namespace InstantReadyGo;
@@ -156,14 +156,17 @@ public sealed class Main : MelonMod {
     skipResume = category.CreateEntry("SkipResumeCountdown", true);
     debug = category.CreateEntry("DebugLogging", false);
     try {
-      Compatibility.Validate(Path.GetDirectoryName(Application.dataPath)!, Application.version);
+      string gameVersion = Application.version;
+      Compatibility.Validate(Path.GetDirectoryName(Application.dataPath)!);
+      if (gameVersion != GameBuildPolicy.ReferenceVersion)
+        LoggerInstance.Msg($"Muse Dash reports {gameVersion}; the runtime files match the verified {GameBuildPolicy.ReferenceVersion} build.");
       patcher = new HarmonyLib.Harmony(Compatibility.HarmonyId);
       InitializeLifecycle();
       compatible = true;
       elfinSkipAvailable = InitializeElfinSkip();
       introAvailable = InitializeIntro();
       resumeAvailable = InitializeResume();
-      LoggerInstance.Msg($"{GameBuildPolicy.Version} file verification passed. Intro={introAvailable}, Resume={resumeAvailable}, ElfinSkip={elfinSkipAvailable}. Music timing is unchanged.");
+      LoggerInstance.Msg($"{gameVersion} file verification passed. Intro={introAvailable}, Resume={resumeAvailable}, ElfinSkip={elfinSkipAvailable}. Music timing is unchanged.");
     } catch (Exception ex) {
       compatible = introAvailable = resumeAvailable = false;
       Unpatch();

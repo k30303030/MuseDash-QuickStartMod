@@ -2,6 +2,7 @@
 **/obj/
 artifacts/
 dist/
+release/
 work/
 *.user
 *.suo

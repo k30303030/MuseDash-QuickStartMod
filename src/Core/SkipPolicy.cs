@@ -1,10 +1,5 @@
 namespace InstantReadyGo.Core;
 
-public static class GameBuildPolicy {
-  public const string Version = "6.8.0";
-  public static bool IsSupported(string version) => version == Version;
-}
-
 public readonly record struct Settings(bool Enabled, bool SkipStageIntro, bool SkipResumeCountdown);
 public readonly record struct BattleContext(bool Compatible, bool GameScene, bool Tutorial,
   bool SpecialMode, bool Focused, bool Dead);

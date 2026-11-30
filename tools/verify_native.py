@@ -1,4 +1,4 @@
-"""Bounded, read-only checks of the verified Muse Dash 6.8.0 native build.
+"""Bounded, read-only checks of the verified Muse Dash 6.9.0 native build.
 Not a substitute for in-game testing. Needs pefile and capstone only for analysis.
 """
 import hashlib
@@ -13,7 +13,7 @@ from capstone import Cs, CS_ARCH_X86, CS_MODE_64
 root = Path(sys.argv[1])
 raw = Path(sys.argv[2]).read_bytes()
 methods = json.loads(raw.decode('utf-16' if raw.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8-sig'))
-source = (Path(__file__).resolve().parents[1] / 'src/InstantReadyGo/Compatibility.cs').read_text()
+source = (Path(__file__).resolve().parents[1] / 'src/Core/GameBuildPolicy.cs').read_text(encoding='utf-8')
 count = 0
 
 def check(name, condition):
@@ -22,14 +22,19 @@ def check(name, condition):
     count += 1
     print('PASS', name)
 
-for path in [root / 'GameAssembly.dll', root / 'MuseDash_Data/il2cpp_data/Metadata/global-metadata.dat']:
+for relative_path, constant in (
+    ('GameAssembly.dll', 'NativeHash'),
+    ('MuseDash_Data/il2cpp_data/Metadata/global-metadata.dat', 'MetadataHash'),
+    ('UnityPlayer.dll', 'PlayerHash'),
+    ('version.dll', 'BootstrapHash'),
+    ('MelonLoader/net6/MelonLoader.dll', 'LoaderHash'),
+):
+    path = root / relative_path
     with path.open('rb') as f:
         digest = hashlib.file_digest(f, 'sha256').hexdigest().upper()
-    check(path.name + ' SHA-256 matches adapter', digest in source)
-check('adapter accepts only version 6.8.0',
-      'public const string Version = "6.8.0";' in (Path(__file__).resolve().parents[1] / 'src/Core/SkipPolicy.cs').read_text())
-
+    check(path.name + ' SHA-256 matches adapter', f'const string {constant} = "{digest}";' in source)
 pe = pefile.PE(str(root / 'GameAssembly.dll'))
+check('native assembly uses Windows x64 machine type', pe.FILE_HEADER.Machine == 0x8664)
 base = pe.OPTIONAL_HEADER.ImageBase
 cs = Cs(CS_ARCH_X86, CS_MODE_64)
 cs.detail = True
@@ -173,26 +178,29 @@ check('elfin PreWarm registers its native event and OnBattleStart unregisters it
       calls('System.Void ElfinCreate::PreWarm(System.Int32)', reg) == 1 and calls(elfin, remove) == 1)
 metadata = (root / 'MuseDash_Data/il2cpp_data/Metadata/global-metadata.dat').read_bytes()
 header = struct.unpack_from('<66I', metadata)
-length, offset = struct.unpack_from('<II', metadata, header[2] + 2505 * 8)
-check('registered literal 2505 is Battle/OnStageStart',
+literal, usage, event_slot = 2520, 85304, 0x3CB5998
+length, offset = struct.unpack_from('<II', metadata, header[2] + literal * 8)
+check(f'registered literal {literal} is Battle/OnStageStart',
       metadata[header[4]+offset:header[4]+offset+length] == b'Battle/OnStageStart')
-check('metadata usage destination 84952 identifies literal 2505',
-      any(struct.unpack_from('<II', metadata, o) == (84952, (5 << 29) | 2505)
+check(f'metadata usage destination {usage} identifies literal {literal}',
+      any(struct.unpack_from('<II', metadata, o) == (usage, (5 << 29) | literal)
           for o in range(header[48], header[48] + header[49], 8)))
-def reads_event_slot(signature):
-    return any(op.type == 3 and i.reg_name(op.mem.base) == 'rip' and
-               i.address + i.size + op.mem.disp - base == 0x3C904F0
-               for i in instructions(signature) for op in i.operands)
-check('elfin, battle UI and character publish path reference the same event slot',
-      all(reads_event_slot(s) for s in ('System.Void ElfinCreate::PreWarm(System.Int32)', elfin,
-          'System.Void Assets.Scripts.UI.Panels.PnlBattle::PnlBattleUIInit()', after)))
+
+def passes_event(signature, target):
+    target_rva = int(method(target)['RVA'], 16)
+    native_code = instructions(signature)
+    return any(i.mnemonic == 'mov' and len(i.operands) == 2 and i.operands[0].type == 1 and
+               i.reg_name(i.operands[0].reg) == 'rdx' and i.operands[1].type == 3 and
+               i.reg_name(i.operands[1].mem.base) == 'rip' and
+               i.address + i.size + i.operands[1].mem.disp - base == event_slot and
+               any(destination(next_i) == target_rva for next_i in native_code[j+1:j+6])
+               for j, i in enumerate(native_code))
+
+check('elfin and battle UI pass the same stage event to RegEvent',
+      all(passes_event(s, reg) for s in ('System.Void ElfinCreate::PreWarm(System.Int32)', elfin,
+          'System.Void Assets.Scripts.UI.Panels.PnlBattle::PnlBattleUIInit()')))
 invoke = 'System.Void Assets.Scripts.PeroTools.Managers.EventManager::Invoke(System.String,System.Object[])'
-after_code = instructions(after)
-event_load = next(j for j, i in enumerate(after_code) if any(
-    op.type == 3 and i.reg_name(op.mem.base) == 'rip' and
-    i.address + i.size + op.mem.disp - base == 0x3C904F0 for op in i.operands))
-check('character activation publishes stage event through native Invoke',
-      any(destination(i) == int(method(invoke)['RVA'], 16) for i in after_code[event_load+1:event_load+6]))
+check('character activation publishes the same stage event through native Invoke', passes_event(after, invoke))
 apply = 'System.Boolean Spine.Unity.SkeletonMecanim/MecanimTranslator::ApplyAnimation(Spine.Skeleton,UnityEngine.AnimatorClipInfo,UnityEngine.AnimatorStateInfo,System.Int32,System.Single,Spine.MixBlend,System.Boolean)'
 spine_apply = 'System.Void Spine.Animation::Apply(Spine.Skeleton,System.Single,System.Single,System.Boolean,Spine.ExposedList`1<Spine.Event>,System.Single,Spine.MixBlend,Spine.MixDirection)'
 apply_code = instructions(apply)
